@@ -1,0 +1,4 @@
+e0b63bf7d4811ecf53ac23aaad2fb25a74c6e34cbf42d1f72764ba3cc336db81  palbase-agent-0.0.0-dev.724d88c-darwin-amd64.tar.gz
+e96b1154b4d8d4309d48f39ca6809044a12c62d28401bb7c4e51f1360c100056  palbase-agent-0.0.0-dev.724d88c-darwin-arm64.tar.gz
+f3927d3697d2af32cdbf4922384f2edc1d305714268ff5565727ec117c9f71ac  palbase-agent-0.0.0-dev.724d88c-linux-amd64.tar.gz
+ad305c447e6326601b61ef5ea22b02ad6fcbcc590c29b4c3eb24aa530efd155a  palbase-agent-0.0.0-dev.724d88c-linux-arm64.tar.gz
