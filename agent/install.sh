@@ -139,6 +139,21 @@ verify_signature() {
 		die "release signature verification FAILED for $manifest — refusing to install tampered artifact"
 }
 
+# Supply the second public key out of band. An empty configured value,
+# missing co-signature or incompatible OpenSSL must stop installation.
+verify_mldsa65() {
+	[ -n "$PALBASE_AI_RELEASE_MLDSA65_PUBKEY_PEM" ] || die "missing pinned ML-DSA-65 release key"
+	printf '%s\n' "$PALBASE_AI_RELEASE_MLDSA65_PUBKEY_PEM" > "$work/second.pem"
+	openssl pkey -pubin -in "$work/second.pem" -text_pub -noout 2>/dev/null | grep '^ML-DSA-65 Public-Key:$' >/dev/null || \
+		die "expected a pinned ML-DSA-65 key and an OpenSSL with ML-DSA support"
+	fetch "$base/checksums.txt.ml-dsa-65.sig" "$work/second.sig"
+	printf 'palbase-agent-release-ml-dsa-65-v1\0' > "$work/second-payload"
+	cat "$work/checksums.txt" >> "$work/second-payload"
+	openssl pkeyutl -verify -rawin -pubin -inkey "$work/second.pem" \
+		-sigfile "$work/second.sig" -in "$work/second-payload" >/dev/null 2>&1 || \
+		die "ML-DSA-65 co-signature verification failed"
+}
+
 main() {
 	need_cmd curl
 	need_cmd tar
@@ -161,6 +176,9 @@ main() {
 	fetch "$base/checksums.txt.sig" "$work/checksums.txt.sig"
 	printf '%s\n' "$PALBASE_AI_RELEASE_PUBKEY_PEM" > "$work/release-pubkey.pem"
 	verify_signature "$work/checksums.txt" "$work/checksums.txt.sig" "$work/release-pubkey.pem"
+	if [ -n "${PALBASE_AI_RELEASE_MLDSA65_PUBKEY_PEM+x}" ]; then
+		verify_mldsa65
+	fi
 	digest="$(verify_digest "$work/$name" "$name" "$work/checksums.txt")"
 
 	tar -xzf "$work/$name" -C "$work" || die "cannot extract $name"
