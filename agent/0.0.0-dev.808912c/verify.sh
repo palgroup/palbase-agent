@@ -63,4 +63,29 @@ if ! msg="$(openssl dgst -sha256 -verify "$pubkey" -signature "$sig" "$tarball" 
 	exit 1
 fi
 
+# A locally pinned ML-DSA-65 key requires the additional signature over
+# the release manifest and an exact digest match for this archive.
+if [ -n "${AI_ENGINE_RUNNER_MLDSA65_PUBKEY+x}" ]; then
+	second="${AI_ENGINE_RUNNER_MLDSA65_PUBKEY:?a pinned ML-DSA-65 public key is required}"
+	openssl pkey -pubin -in "$second" -text_pub -noout | grep '^ML-DSA-65 Public-Key:$' >/dev/null || {
+		echo "verify: expected an ML-DSA-65 public key" >&2
+		exit 1
+	}
+	dir="$(dirname "$tarball")"
+	work="$(mktemp -d)"
+	trap 'rm -rf "$work"' EXIT
+	printf 'palbase-agent-release-ml-dsa-65-v1\0' > "$work/payload"
+	cp "$dir/checksums.txt" "$work/checksums.txt"
+	cat "$work/checksums.txt" >> "$work/payload"
+	openssl pkeyutl -verify -rawin -pubin -inkey "$second" \
+		-in "$work/payload" -sigfile "$dir/checksums.txt.ml-dsa-65.sig" >/dev/null || {
+		echo "verify: ML-DSA-65 co-signature verification failed" >&2
+		exit 1
+	}
+	[ "$(awk -v name="$(basename "$tarball")" '$2 == name {print $1}' "$work/checksums.txt")" = "$got" ] || {
+		echo "verify: archive does not match the co-signed manifest" >&2
+		exit 1
+	}
+fi
+
 echo "verify: OK — sha256 and signature verified for $tarball against $pubkey"
